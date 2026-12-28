@@ -46,6 +46,7 @@ const audioPlayer = document.getElementById("audioPlayer");
 const audioFileName = document.getElementById("audioFileName");
 const audioDetails = document.getElementById("audioDetails");
 const downloadBtn = document.getElementById("downloadBtn");
+const downloadSrtBtn = document.getElementById("downloadSrtBtn");
 const analysisList = document.getElementById("analysisList");
 const segmentCount = document.getElementById("segmentCount");
 
@@ -241,6 +242,8 @@ generateBtn.addEventListener("click", async () => {
     audioPlayer.src = data.audio_url;
     downloadBtn.href = data.download_url;
     downloadBtn.setAttribute("download", data.filename);
+    downloadSrtBtn.href = data.srt_url;
+    downloadSrtBtn.setAttribute("download", "script.srt");
     audioCard.classList.remove("hidden");
     showStatus("MP3 voiceover generated! Preview below or click Download MP3.");
   } catch (err) {

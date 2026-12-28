@@ -13,10 +13,10 @@ from pathlib import Path
 
 import edge_tts
 
-from bgm_mixer import mix_voice_with_bgm
+from bgm_mixer import _probe_duration, mix_voice_with_bgm
 
-OUTPUT_DIR = Path(__file__).parent / "outputs"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+TEMP_DIR = Path(tempfile.gettempdir()) / "bharatvoice_temp"
+TEMP_DIR.mkdir(parents=True, exist_ok=True)
 
 SHARED_PERSONAS: list[dict[str, str]] = [
     {
@@ -363,6 +363,34 @@ def _concat_and_master_mp3(parts: list[Path], final_mp3: Path, master_filter: st
         list_path.unlink(missing_ok=True)
 
 
+def _format_srt_time(seconds: float) -> str:
+    ms_total = max(0, int(round(seconds * 1000)))
+    hrs, rem = divmod(ms_total, 3_600_000)
+    mins, rem = divmod(rem, 60_000)
+    secs, ms = divmod(rem, 1000)
+    return f"{hrs:02d}:{mins:02d}:{secs:02d},{ms:03d}"
+
+
+def _build_srt_content(seg_files: list[Path], segments: list[dict[str, object]], pause_scale: float) -> str:
+    """Build frame-accurate SRT subtitles from synthesized segment durations and pauses."""
+    lines: list[str] = []
+    cursor = 0.0
+    for idx, (seg_path, seg) in enumerate(zip(seg_files, segments)):
+        dur = _probe_duration(seg_path)
+        start_s = cursor
+        end_s = cursor + dur
+        lines.append(f"{idx + 1}")
+        lines.append(f"{_format_srt_time(start_s)} --> {_format_srt_time(end_s)}")
+        lines.append(str(seg["spoken_text"]))
+        lines.append("")
+        cursor = end_s
+        if idx < len(seg_files) - 1:
+            raw_pause = int(seg.get("pause_ms", 280))
+            pause_ms = max(110, int(raw_pause * pause_scale))
+            cursor += pause_ms / 1000.0
+    return "\n".join(lines)
+
+
 async def generate_reel_mp3(
     segments: list[dict[str, object]],
     voice_id: str,
@@ -374,7 +402,7 @@ async def generate_reel_mp3(
     elevenlabs_api_key: str | None = None,
     elevenlabs_voice_id: str | None = None,
 ) -> dict[str, object]:
-    """Synthesize all analyzed segments, mix with auto-ducked BGM, and export final MP3."""
+    """Synthesize all analyzed segments, mix with auto-ducked BGM, and export temp MP3 + SRT."""
     if not segments:
         raise ValueError("No spoken dialogue found after analyzing the script.")
 
@@ -393,7 +421,8 @@ async def generate_reel_mp3(
         master_filter = STUDIO_MASTER_FILTER
 
     file_id = uuid.uuid4().hex[:12]
-    final_path = OUTPUT_DIR / f"reel_voiceover_{file_id}.mp3"
+    final_path = TEMP_DIR / f"reel_voiceover_{file_id}.mp3"
+    srt_path = TEMP_DIR / f"script_{file_id}.srt"
 
     use_eleven = bool(elevenlabs_api_key and elevenlabs_api_key.strip())
     el_voice = (elevenlabs_voice_id or "").strip() or "pNInz6obpgDQGcFmaJgB"
@@ -444,6 +473,9 @@ async def generate_reel_mp3(
                 _create_silence_mp3(pause_ms, silence_path)
                 concat_parts.append(silence_path)
 
+        srt_content = await asyncio.to_thread(_build_srt_content, seg_files, segments, pause_scale)
+        srt_path.write_text(srt_content, encoding="utf-8")
+
         voice_master_path = tmp_dir / "voice_master.mp3"
         _concat_and_master_mp3(concat_parts, voice_master_path, master_filter)
 
@@ -459,6 +491,7 @@ async def generate_reel_mp3(
     return {
         "file_id": file_id,
         "filename": final_path.name,
+        "srt_filename": "script.srt",
         "size_bytes": final_path.stat().st_size,
         "engine": "elevenlabs" if use_eleven else "indian_studio_neural",
         "bgm_preset": "custom" if custom_bgm_path else bgm_preset,

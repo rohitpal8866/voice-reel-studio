@@ -14,10 +14,11 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from bgm_mixer import BGM_CATALOG, BGM_DIR
 from script_analyzer import analyze_script
-from tts_engine import OUTPUT_DIR, VOICE_CATALOG, generate_reel_mp3
+from tts_engine import TEMP_DIR, VOICE_CATALOG, generate_reel_mp3
 
 BASE_DIR = Path(__file__).parent
 STATIC_DIR = BASE_DIR / "static"
@@ -49,13 +50,17 @@ def _resolve_voice(language: str, voice_id: str | None) -> str:
     return str(voices[0]["id"])
 
 
-def _safe_mp3_path(file_id: str) -> Path:
+def _safe_temp_path(file_id: str, prefix: str, ext: str) -> Path:
     if not re.fullmatch(r"[a-f0-9]{12}", file_id):
-        raise HTTPException(status_code=400, detail="Invalid audio file ID.")
-    path = OUTPUT_DIR / f"reel_voiceover_{file_id}.mp3"
+        raise HTTPException(status_code=400, detail="Invalid file ID.")
+    path = TEMP_DIR / f"{prefix}_{file_id}.{ext}"
     if not path.exists():
-        raise HTTPException(status_code=404, detail="Audio file not found.")
+        raise HTTPException(status_code=404, detail="Temp file not found or already downloaded.")
     return path
+
+
+def _delete_temp_file(path: Path) -> None:
+    path.unlink(missing_ok=True)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -131,29 +136,44 @@ async def generate_audio(payload: ScriptRequest) -> dict[str, object]:
     return {
         "file_id": file_id,
         "filename": result["filename"],
+        "srt_filename": result["srt_filename"],
         "size_bytes": result["size_bytes"],
         "voice_id": voice_id,
         "language": payload.language,
         "audio_url": f"/api/audio/{file_id}",
         "download_url": f"/api/download/{file_id}",
+        "srt_url": f"/api/download-srt/{file_id}",
         "segments": segments,
     }
 
 
 @app.get("/api/audio/{file_id}")
 async def stream_audio(file_id: str) -> FileResponse:
-    path = _safe_mp3_path(file_id)
+    path = _safe_temp_path(file_id, "reel_voiceover", "mp3")
     return FileResponse(path, media_type="audio/mpeg", filename=path.name)
 
 
 @app.get("/api/download/{file_id}")
 async def download_audio(file_id: str) -> FileResponse:
-    path = _safe_mp3_path(file_id)
+    path = _safe_temp_path(file_id, "reel_voiceover", "mp3")
     return FileResponse(
         path,
         media_type="audio/mpeg",
         filename=path.name,
         headers={"Content-Disposition": f'attachment; filename="{path.name}"'},
+        background=BackgroundTask(_delete_temp_file, path),
+    )
+
+
+@app.get("/api/download-srt/{file_id}")
+async def download_srt(file_id: str) -> FileResponse:
+    path = _safe_temp_path(file_id, "script", "srt")
+    return FileResponse(
+        path,
+        media_type="application/x-subrip",
+        filename="script.srt",
+        headers={"Content-Disposition": 'attachment; filename="script.srt"'},
+        background=BackgroundTask(_delete_temp_file, path),
     )
 
 
