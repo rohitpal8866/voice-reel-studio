@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BharatVoice Studio — Indian Branding Reel TTS</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">BV</div>
+        <div>
+          <h1>BharatVoice Reel Studio</h1>
+          <p>Natural Indian AI Voiceovers for Instagram Reels &amp; Brand Campaigns</p>
+        </div>
+      </div>
+      <div class="sample-pills">
+        <span class="pill-label">Load Sample:</span>
+        <button type="button" class="pill-btn" data-sample="en-IN">English Reel</button>
+        <button type="button" class="pill-btn" data-sample="hi-IN">Hindi Reel</button>
+        <button type="button" class="pill-btn" data-sample="gu-IN">Gujarati Reel</button>
+      </div>
+    </header>
+
+    <main class="studio-grid">
+      <section class="panel editor-panel">
+        <div class="panel-head">
+          <h2>1. Upload or Paste Reel Script</h2>
+          <label class="upload-btn" for="scriptFileInput">
+            Upload .txt / .md
+            <input id="scriptFileInput" type="file" accept=".txt,.md,.srt" hidden />
+          </label>
+        </div>
+
+        <p class="hint">
+          Supports <code>[0-3 sec]</code>, <code>Scene:</code>, <code>Feel:</code>, <code>Hook:</code>, <code>Diag:</code>, <code>CTA:</code>, and <code>[pause]</code>. Visual cues &amp; timestamps are analyzed for pacing and never spoken aloud.
+        </p>
+
+        <textarea
+          id="scriptInput"
+          rows="13"
+          placeholder="[0-3 sec] [Scene: Close-up of product] [Feel: Energetic]&#10;Hook: Stop scrolling! This one shift will transform your daily routine.&#10;&#10;[3-10 sec] [Scene: Lifestyle shot] [Feel: Warm &amp; Conversational]&#10;Diag: Crafted in India with pure ingredients for real results.&#10;&#10;[10-15 sec] [Scene: Brand logo] [Feel: Confident]&#10;CTA: Tap the link in bio and try it today!"
+        ></textarea>
+
+        <div class="controls-bar">
+          <div class="control-group">
+            <label for="languageSelect">Language</label>
+            <select id="languageSelect">
+              <option value="en-IN">English (Indian)</option>
+              <option value="hi-IN">Hindi (हिन्दी)</option>
+              <option value="gu-IN">Gujarati (ગુજરાતી)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="voiceSelect">Indian Neural Voice</label>
+            <select id="voiceSelect"></select>
+          </div>
+
+          <div class="control-group">
+            <label for="paceSelect">Reel Delivery Pace</label>
+            <select id="paceSelect">
+              <option value="reel_punchy">Reel Punchy (Fast &amp; Engaging)</option>
+              <option value="natural">Natural Conversational</option>
+              <option value="luxury_slow">Luxury / Storytelling</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="controls-bar">
+          <div class="control-group">
+            <label for="bgmSelect">Background Music (Auto-Ducking)</label>
+            <select id="bgmSelect">
+              <option value="upbeat_brand">Upbeat Brand &amp; Tech (115 BPM)</option>
+              <option value="lofi_chill">Warm Lo-Fi Lifestyle (85 BPM)</option>
+              <option value="cinematic_inspire">Cinematic Inspire Pad (75 BPM)</option>
+              <option value="none">No Background Music (Voice Only)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="bgmLevelSelect">Music Level</label>
+            <select id="bgmLevelSelect">
+              <option value="balanced">Balanced (Auto-Ducking)</option>
+              <option value="subtle">Subtle (Soft Background)</option>
+              <option value="energetic">Energetic (Punchy Reel)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label>Custom BGM Track (Optional)</label>
+            <label class="upload-btn" for="bgmFileInput" id="bgmUploadLabel" style="text-align:center; padding: 9px 10px;">
+              Upload MP3 / WAV
+              <input id="bgmFileInput" type="file" accept=".mp3,.wav,.m4a,.ogg,.aac" hidden />
+            </label>
+          </div>
+        </div>
+
+        <details class="pro-box">
+          <summary>Pro Engine (Optional): Use ElevenLabs Multilingual v2 API Key</summary>
+          <div class="pro-fields">
+            <input id="elevenKeyInput" type="password" placeholder="Optional: xi-api-key (leave blank for free Indian Studio Neural)" />
+            <input id="elevenVoiceInput" type="text" placeholder="Optional Voice ID (default: pNInz6obpgDQGcFmaJgB)" />
+          </div>
+        </details>
+
+        <div class="action-row">
+          <button type="button" id="analyzeBtn" class="btn-secondary">Preview Script Analysis</button>
+          <button type="button" id="generateBtn" class="btn-primary">
+            <span class="btn-text">Generate MP3 Voiceover</span>
+          </button>
+        </div>
+
+        <div id="statusBox" class="status-box hidden"></div>
+      </section>
+
+      <section class="panel output-panel">
+        <div class="panel-head">
+          <h2>2. Audio Output &amp; Script Breakdown</h2>
+          <span id="segmentCount" class="count-badge">0 segments</span>
+        </div>
+
+        <div id="audioCard" class="audio-card hidden">
+          <div class="audio-meta">
+            <div>
+              <strong id="audioFileName">reel_voiceover.mp3</strong>
+              <span id="audioDetails" class="muted"></span>
+            </div>
+            <a id="downloadBtn" class="btn-download" href="#" download>Download MP3</a>
+          </div>
+          <audio id="audioPlayer" controls preload="metadata"></audio>
+        </div>
+
+        <div id="analysisList" class="analysis-list">
+          <div class="empty-state">
+            Paste or upload your reel script, choose Hindi, Gujarati, or English below, and click <strong>Generate MP3 Voiceover</strong>.
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
