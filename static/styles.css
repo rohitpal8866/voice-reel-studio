@@ -427,3 +427,20 @@ audio {
   color: var(--text);
   font-size: 0.82rem;
 }
+
+.app-footer {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--panel-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.app-footer strong {
+  color: var(--text);
+}
